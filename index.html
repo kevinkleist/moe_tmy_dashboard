@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eastern Province Emergency Response Hub</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-base: #0f172a;
+            --bg-surface: #1e293b;
+            --bg-surface-hover: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-red: #ef4444;
+            --accent-green: #10b981;
+            --accent-orange: #f59e0b;
+            --border-color: #334155;
+        }
+
+        /* Essential Embed-Ready Reset */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* Prevents double scrollbars in iframes */
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+        }
+
+        .hub-layout {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+
+        .header-title h1 {
+            margin: 0;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            background-color: var(--accent-red);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent-red);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Main Workspace */
+        .workspace {
+            display: flex;
+            flex-grow: 1;
+            min-height: 0; /* Critical for flex child scrolling */
+        }
+
+        /* Sidebar Controls */
+        .sidebar {
+            width: 250px;
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border-color);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group h3 {
+            margin: 0;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+        }
+
+        button {
+            background-color: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        button:hover {
+            background-color: var(--bg-surface-hover);
+            border-color: var(--text-secondary);
+        }
+
+        button.btn-primary {
+            background-color: var(--accent-blue);
+            border-color: var(--accent-blue);
+            color: white;
+            text-align: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+
+        button.btn-primary:hover {
+            background-color: #2563eb;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-main {
+            flex-grow: 1;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 0; /* Prevents flex blowout */
+        }
+
+        .info-banner {
+            background-color: rgba(245, 158, 11, 0.1);
+            border: 1px solid var(--accent-orange);
+            color: var(--accent-orange);
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 15px;
+            flex-grow: 1;
+            min-height: 0;
+        }
+
+        .chart-card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .chart-card h2 {
+            margin: 0 0 10px 0;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .canvas-wrapper {
+            flex-grow: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        /* Toast Notification */
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: var(--accent-green);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 6px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            font-size: 0.9rem;
+            transform: translateY(150%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1000;
+        }
+
+        #toast.show {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 800px) {
+            .workspace { flex-direction: column; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border-color); flex-direction: row; flex-wrap: wrap; height: auto; max-height: 150px;}
+            .chart-grid { grid-template-columns: 1fr; grid-template-rows: auto; overflow-y: auto; }
+            .dashboard-main { overflow-y: hidden; } /* Let grid handle scrolling if needed on tiny screens */
+        }
+    </style>
+</head>
+<body>
+
+<div class="hub-layout">
+    <header>
+        <div class="header-title">
+            <div class="status-indicator"></div>
+            <h1>Emergency Response Hub | Eastern Province Peak-Load</h1>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-secondary);">
+            Coordinator: Active | Region: Dammam/Jubail Grid
+        </div>
+    </header>
+
+    <div class="workspace">
+        <aside class="sidebar">
+            <div class="control-group">
+                <h3>1. Resource Allocation</h3>
+                <button onclick="triggerAction('Pinging Staff Directory... 14 Smart Grid Techs identified in Eastern Province. Dispatching alerts.')">
+                    <span>Message Smart Grid Techs</span> <span>📡</span>
+                </button>
+            </div>
+
+            <div class="control-group">
+                <h3>2. TMY Predictive Analysis</h3>
+                <button onclick="triggerAction('Syncing latest Eastern Province TMY data from National Renewable Energy Data Center...')">
+                    <span>Pull Latest TMY Data</span> <span>📊</span>
+                </button>
+            </div>
+
+            <div class="control-group">
+                <h3>3. Action & Mitigation</h3>
+                <button class="btn-primary" onclick="triggerAction('Generating Optimized Load-Shifting Plan (Pre-cooling & Industrial Throttling)...')">
+                    Execute Load-Shift Plan
+                </button>
+            </div>
+
+            <div class="control-group" style="margin-top: auto;">
+                <h3>Post-Incident</h3>
+                <button onclick="triggerAction('Saving baseline data and response metrics to Archival Vault as LessonsLearned_Q3.pdf')">
+                    <span>Store to Archival Vault</span> <span>🔒</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="dashboard-main">
+            <div class="info-banner">
+                <strong>System Alert:</strong> Extreme summer peak strain predicted for Eastern Province. Review TMY (Typical Meteorological Year) cooling demand data below to formulate load-shifting strategy.
+            </div>
+
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h2>Dry Bulb Temp vs. Dew Point (°C) - Summer Peak</h2>
+                    <div class="canvas-wrapper"><canvas id="tempChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h2>Predicted Cooling Load (MW)</h2>
+                    <div class="canvas-wrapper"><canvas id="loadChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h2>Global Horizontal Irradiance (W/m²) - Solar Offset</h2>
+                    <div class="canvas-wrapper"><canvas id="ghiChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h2>Relative Humidity (%) - Latent Heat Strain</h2>
+                    <div class="canvas-wrapper"><canvas id="rhChart"></canvas></div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div id="toast">Action Triggered</div>
+
+<script>
+    // Common Chart Configuration for Dark Theme
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+    const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { position: 'top', labels: { boxWidth: 10, usePointStyle: true } },
+            tooltip: {
+                mode: 'index',
+                intersect: false,
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                titleColor: '#f8fafc',
+                bodyColor: '#f8fafc',
+                borderColor: '#334155',
+                borderWidth: 1
+            }
+        },
+        scales: {
+            x: { grid: { color: '#334155', drawBorder: false } },
+            y: { grid: { color: '#334155', drawBorder: false } }
+        },
+        interaction: { mode: 'nearest', axis: 'x', intersect: false }
+    };
+
+    // Summer Months Focus (May - September) for Eastern Province
+    const summerMonths = ['May', 'Jun', 'Jul', 'Aug', 'Sep'];
+
+    // 1. Temperature Chart (Dry Bulb vs Dew Point - crucial for Eastern Province humidity)
+    new Chart(document.getElementById('tempChart').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: summerMonths,
+            datasets: [
+                { label: 'Dry Bulb Temp', data: [34, 37, 39, 39, 36], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)', fill: true, tension: 0.4 },
+                { label: 'Dew Point', data: [15, 18, 22, 24, 21], borderColor: '#3b82f6', borderDash: [5, 5], tension: 0.4 }
+            ]
+        },
+        options: commonOptions
+    });
+
+    // 2. Predicted Cooling Load (MW) based on TMY
+    new Chart(document.getElementById('loadChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: summerMonths,
+            datasets: [
+                { label: 'Baseline Load', data: [1200, 1500, 1850, 1900, 1600], backgroundColor: '#3b82f6', borderRadius: 4 },
+                { label: 'Excess Peak Strain', data: [100, 300, 550, 600, 350], backgroundColor: '#ef4444', borderRadius: 4 }
+            ]
+        },
+        options: {
+            ...commonOptions,
+            scales: { x: { stacked: true, grid: { color: '#334155' } }, y: { stacked: true, grid: { color: '#334155' } } }
+        }
+    });
+
+    // 3. GHI (Solar Offset Potential)
+    new Chart(document.getElementById('ghiChart').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: summerMonths,
+            datasets: [{
+                label: 'GHI (W/m²)',
+                data: [7100, 7700, 7500, 7000, 6300],
+                borderColor: '#f59e0b',
+                backgroundColor: 'rgba(245, 158, 11, 0.2)',
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: commonOptions
+    });
+
+    // 4. Relative Humidity
+    new Chart(document.getElementById('rhChart').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: summerMonths,
+            datasets: [{
+                label: 'Relative Humidity %',
+                data: [35, 30, 32, 40, 48],
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                fill: true,
+                stepped: true
+            }]
+        },
+        options: commonOptions
+    });
+
+    // Toast Notification System for Hub Interactions
+    function triggerAction(message) {
+        const toast = document.getElementById('toast');
+        toast.innerText = message;
+        toast.classList.add('show');
+        
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 3500);
+    }
+</script>
+
+</body>
+</html>
